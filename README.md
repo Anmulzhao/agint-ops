@@ -1,7 +1,7 @@
 # agint-ops
 
 智进·生产运维（`agint-ops`）—— AGINT 的**新能源电站生产运维办公助理**子 preset，
-独立成仓。
+独立成仓。远端 `Anmulzhao/agint-ops`（私有）。
 
 > **v0.1.0（2026-12-06）**：从 `Anmulzhao/agint-presets` v0.6.0 拆出，本仓接管这一行
 > preset 声明。处理方式与 `agint-investor`（迁出到 `agint-invest`）、`agint-zgs`
