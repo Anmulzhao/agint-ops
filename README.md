@@ -59,8 +59,8 @@ cd ../project源码/DSH-AGINT && DSH_HOME=... bash install/install.sh --profile=
 ### 从 @agint/presets 迁移过来（已装过旧包的本机）
 
 1. 跑本仓 `./install/install.sh --all-profiles` —— 注册 `@agint/ops`，接管声明。
-2. 回到 `agint-presets` 重跑 `./install/install.sh --all-profiles` —— 它的 patch 里
-   已无 ops 声明。
+2. 回到 `agint-presets`（2026-12-06 已更名为 `agint-blockchain`）重跑
+   `./install/install.sh --all-profiles` —— 它的 patch 里已无 ops 声明。
 3. 重启 dsh。两步都不做而只升级 `agint-presets` ⇒ preset 列表里运维消失。
 
 > 同一批拆出的还有 `agint-zgs`（`@agint/zgs`）。两仓互不依赖，谁先装都行。
