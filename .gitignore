@@ -1,0 +1,8 @@
+# 安装器备份（$DSH_HOME 不在此仓，此处仅防误提交）
+*.bak-*
+*.tmp
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store

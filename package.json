@@ -1,0 +1,19 @@
+{
+  "name": "@agint/ops",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AGINT 子 preset 独立仓库：agint-ops（智进·生产运维，新能源电站运维办公助理）。2026-12-06 从 @agint/presets v0.6.0 拆出，与 agint-investor、agint-zgs 的处理方式相同。工具面与母 preset `agint` 逐条对齐（25 组 agint-* 工具行 + tool-cordis / agint-rules-tools / plugin_manager / plugin_market / present / schedule），另带 5 个领域技能与 4 个共用技能。以 dsh bundle 形态交付，运行前提是先装好 @agint/host。",
+  "license": "UNLICENSED",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "cordis.patch.yml",
+    "VERSION",
+    "README.md",
+    "presets/",
+    "install/"
+  ]
+}

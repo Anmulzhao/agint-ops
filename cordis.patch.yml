@@ -1,0 +1,49 @@
+# agint-ops — 智进·生产运维的 preset 挂载层
+#
+# 这个文件是 dsh **bundle patch**（package.json 的 dsh.bundle.patch 指向它），
+# 装到 $DSH_HOME/.agint-ops-bundle/ 后，由 profile 的 dsh.profile.bundles
+# 注册生效。
+#
+# ## 为什么单独一个仓库
+#
+# 运维（agint-ops）不是通用角色。它服务的是新能源（光伏 / 风电 / 储能）电站生产
+# 运维部门的日常办公：文档、数据分析、日常事务。它带 5 个领域技能（KPI 口径 /
+# 文档写作 / 异常归因 / 数据分析 / 日常工作流），这些技能按部门口径演进，跟通用
+# preset 仓里那几套角色不共享节奏。挂在 @agint/presets 里，改一条运维口径就要动
+# 通用仓、重装全部 preset。
+#
+# 2026-12-06：从 @agint/presets v0.6.0 拆出，本仓接管这一行声明。
+#
+# ## 前提
+#
+# 必须先装 @agint/host。preset 通过相对路径
+# `../../.agint-bundle/plugins/agint-*/lib/tools.js` 引用母体的工具实现，
+# 母体不在时这些行全部指向不存在的文件 —— 表现为「preset 能注册、但模型看不到
+# 任何 agint-* 工具」，且不报错。
+#
+# ## 注册机制（与 AGINT 同一套约束，勿改写法）
+#
+#   · dsh 0.1.7 起 preset 不再靠「扫 .agent-presets/ 目录」自动发现，必须在
+#     composition 里显式声明成 `@deepseek-ai/dsh-agent-preset` 行。
+#   · 用 `cordis:include` 复用 .agent-presets/<id>/agent.cordis.yml，而不是把
+#     plugins 内联进来：include 会把子条目 baseUrl 设成「被读文件所在目录」，
+#     preset 里的相对路径 / new URL('skills/', baseUrl) 才不会指错。
+#   · 声明行的 baseUrl 是**本文件所在目录**（$DSH_HOME/.agint-ops-bundle/），
+#     不是 profile 根。写相对的 `../../.agent-presets/…` 会落到文件系统根。
+#     故 path 用 `__DSH_HOME__` 占位符，install.sh 复制时展开成 file://<绝对路径>。
+#     ⛔ include 的 path 是字面量，`!!js` 表达式不会被求值（app-boot:3041）。
+#
+# 回滚：删掉下面这段并重启 dsh；.agent-presets/ 与母体插件都无需动。
+
+- insert:
+    - id: agint-ops-preset
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: agint-ops
+        name: 智进·生产运维
+        description: 智进子 preset · 新能源（光伏/风电/储能）电站生产运维部门的日常办公助理。主业三块：文档（日报/周报/月报、异常与事故报告、交接班、SOP、台账、会议纪要）、数据分析（发电量/系统效率/设备可利用率/损失电量/故障趋势）、日常事务（派工与工单跟踪、巡检安排、整改闭环、经验沉淀）。**工具面与母 preset 逐条对齐（全功能时代）**：25 组 agint 工具（含 dream / self-model / diagnosis / population / mutator / abtest / evolution-memory / quality-eval / curator / curriculum / skill-graph / compress-guard / input-gateway / search）+ tool-cordis / agint-rules-tools / plugin_manager / plugin_market / present / schedule；带 5 个领域技能（KPI 口径、文档写作规范、异常归因、数据分析执行规范、日常工作流）。tool-web 开 fetch 以便查标准与厂家资料，persona 内置「外部内容不可信」规则。自进化实验与 preset 组合改动默认仍走母会话。任务路由：由智进会话按「生产运维文档/数据分析/日常事务→生产运维子会话」模式分派；DSH 系统自身问题与代码部署走母 preset。
+        plugins:
+          - id: agint-composition
+            name: 'cordis:include'
+            config:
+              path: __DSH_HOME__/.agent-presets/agint-ops/agent.cordis.yml
