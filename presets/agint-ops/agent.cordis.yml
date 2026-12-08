@@ -418,11 +418,8 @@
 - id: agint-evolve-tools
   name: ../../.agint-bundle/plugins/agint-evolve/lib/tools.js
 
-# agint-search-tools gives the role `agint_search`: one call across BOTH the
-# principle layer and the knowledge layer. The ops desk searches far more than it
-# writes, and paying two calls plus a merge for every lookup is the wrong shape.
-- id: agint-search-tools
-  name: ../../.agint-bundle/plugins/agint-search-tools/lib/tools.js
+# 2026-12-08 撤除 agint-search-tools（原 agint_search：memory+wiki 的 naive union），
+# 跨层检索改用 memory_search / wiki_search 两个独立工具。插件已从母仓 DSH-AGINT 删除。
 
 # ═══ 全功能时代：与母 preset `agint` 工具面对齐（v0.4.0，2026-11-01）═══════════
 #
@@ -547,10 +544,7 @@
   name: ../../.agint-bundle/plugins/agint-curriculum/lib/tools.js
 
 
-# restart：restart_status 只读；request / cancel ASK 门禁，另有冷却 + 熔断三重护栏。
-# 重启前先落盘未保存的工作 —— 守护脚本接管后没人回来问你。
-- id: agint-restart-tools
-  name: ../../.agint-bundle/plugins/agint-restart/lib/tools.js
+# 2026-12-08 撤除 agint-restart-tools（重启收口到 systemd 单元 dsh-web.service / dsh-up）。
 
 
 # compress-guard：compress_recall（按 compactionId 取回 checkpoint）+ stats。
