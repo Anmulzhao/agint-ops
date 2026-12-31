@@ -39,6 +39,10 @@
 # "unknown prompt variable ... in section \"deployment:persona-prefix\""，
 # 新会话直接起不来。工作目录由运行时上下文每会话注入，不要在这里重复写。
 # 2026-10-21 复核：app.asar 内 dsh 文档明写「the loop does not register it」。
+
+# ⚠ 生成文件（勿手改）：公共行来自 DSH-AGINT presets/agint/agent.cordis.yml，
+#   本 preset 的差异在 agent.delta.yml。改完重跑：node bin/build-presets.mjs（母仓）。
+
 - id: persona
   name: '@deepseek-ai/dsh-persona'
   config:
@@ -129,6 +133,7 @@
         population_evaluate / abtest_start / curator_* 写档 / skillGraph_set_mode
         一律先向老板确认再动。
 
+
 - id: progress-updates
   name: '@deepseek-ai/dsh-progress-updates'
 
@@ -137,38 +142,33 @@
   config:
     maxBytes: 65536
 
-# ── 时间上下文（与母 preset / built-in cordis、standard 对齐）───────────────
-# 把当前时间注入 prompt。四份子 preset 此前都没有这一行：投研写报告、运维写日报、
-# 镜像做回填都要「今天几号」，缺了就只能靠模型猜 —— 而模型猜日期是稳定出错的事。
 - id: time-context
   name: '@deepseek-ai/dsh-time-context'
 
-# ── shell ───────────────────────────────────────────────────────────────────
+# ── shell ──
 
 # `shell-env` stays in the HOST composition: `apps/cli/src/web.ts` injects it to
 # publish `DSH_WEB_URL`/`DSH_WEB_MODE`, and a host row that injects a service is
 # the criterion for host-plane ownership — injection resolves before any session
-# exists, so there is no agent to key by. Both shell tools consume the host
+# exists, so there is no agent to key by. Behind a preset realm those variables
+# never reached the model's shell at all. Both shell tools consume the host
 # registry from here; their executors (`bash-sandbox`/`pwsh-sandbox`) are
 # host-plane too.
-#
-# `tool-bash` is this role's primary instrument: the data-analysis skill drives
-# python3/numpy/matplotlib through it, and the document skills drive file
-# generation through the `fs` rows below.
 - id: tool-bash
   name: '@deepseek-ai/dsh-tool-bash'
   disabled: !!js process.platform === 'win32'
 
-# Windows 上的 `bash`：官方那行按平台启用（win32 禁用），host 的 shell 服务
-# 在 win32 上是 pwsh。补一条 Git Bash 工具（工具名同为 `bash`，两条按平台
-# 互斥，不会重复注册）。与母 preset 的同名行是同一份实现。
+# Windows 上的 `bash`：官方那行按平台启用（win32 禁用），而 host 的 shell
+# 服务在 win32 上是 pwsh。智进要**真 bash**，所以在 win32 上另挂一个工具名
+# 同为 `bash` 的 Git Bash 工具（两条按平台互斥，不会重复注册）。
+# 可执行文件解析与「找不到就跳过注册」的策略见 bash.mjs 头注。
 - id: agint-bash-win
   name: ./bash.mjs
   disabled: !!js process.platform !== 'win32'
 
 # `bash-exec`：直接执行一个程序（argv 精确传参，不经 shell 字符串解析），
-# 返回 stdout / stderr / exitCode。分工写在工具描述里：`bash` 跑命令字符串，
-# `bash-exec` 跑「程序 + 参数数组」。
+# 返回 stdout / stderr / exitCode。与 `bash` 的分工写在工具描述里：
+# `bash` 跑命令字符串，`bash-exec` 跑「程序 + 参数数组」。
 - id: agint-bash-exec
   name: ./bash-exec.mjs
 
@@ -176,7 +176,7 @@
   name: '@deepseek-ai/dsh-tool-pwsh'
   disabled: !!js process.platform !== 'win32'
 
-# ── filesystem ──────────────────────────────────────────────────────────────
+# ── filesystem ──
 
 # Both register into the host `tools` registry and provide nothing, so
 # they need no realm. The `fs` service and its policy stay in the host.
@@ -188,7 +188,7 @@
   config:
     sampleOverCapGlobResults: false
 
-# ── background jobs ────────────────────────────────────────────────────────
+# ── background jobs ──
 
 # Only the model-facing controls. The task REGISTRY stays on the host plane:
 # its producers sit outside any realm this file could put it in — `tool-bash`
@@ -211,7 +211,7 @@
   config:
     exposedTool: cua
 
-# ── goals ───────────────────────────────────────────────────────────────────
+# ── goals ──
 
 # Only the model-facing tool. The goal SERVICE, its session driver, and the
 # `/goal` command stay on the host plane: the Gateway serves the goal domain as
@@ -222,13 +222,10 @@
 - id: tool-goal
   name: '@deepseek-ai/dsh-tool-goal'
 
-# `/goal` 人类命令行。与 tool-goal 成对挂载（同 built-in cordis /
-# standard / ptc preset 的写法：host 层同名行是 disabled，preset 各自
-# opt-in 一行）。全功能时代补齐 —— 此前四份子 preset 都只有 tool-goal。
 - id: command-goal
   name: '@deepseek-ai/dsh-command-goal'
 
-# ── plan mode ───────────────────────────────────────────────────────────────
+# ── plan mode ──
 
 # Plan state is per-agent by nature, so an entry-local realm is not a
 # workaround here — it is the correct lifetime.
@@ -242,19 +239,19 @@
       name: '@deepseek-ai/dsh-plan-mode'
       config:
         section: |
-              You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+              You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
 
               Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
 
               The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
 
-              Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find it.
+              Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
 
               Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
 
               When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
 
-# ── compaction ──────────────────────────────────────────────────────────────
+# ── compaction ──
 
 # `compaction-basic` reads `toolResultPrune` through `ctx.get`, so the pruner must
 # share this realm rather than sit outside it.
@@ -285,13 +282,13 @@
         headChars: 4096
         tailChars: 1024
 
-# ── delegation ──────────────────────────────────────────────────────────────
+# ── delegation ──
+
 # The `subagents` registry and its spawn/fork backends live in the HOST
 # composition: the registry is a process singleton whose cross-session queries
 # the api-proxy serves to the browser, and a provider name may only be
 # registered once. This preset contributes the delegation TOOLS, which resolve
 # that host registry.
-#
 #
 # `tool-subagent-report` is host-plane for the same reason as the registry,
 # not because a preset may not want it: it registers a CONTINUABLE SETUP on
@@ -304,31 +301,49 @@
   config:
     - id: tool-subagent-control
       name: '@deepseek-ai/dsh-tool-subagent-control'
+      # 0.3.0 默认允许中断子代理。与官方 cordis preset 一致，关掉模型主动中断；
+      # 中断仍可由人从界面发起。
+      config:
+        interrupt: false
 
     - id: tool-subagent
       name: '@deepseek-ai/dsh-tool-subagent'
       config:
         provider: spawn
         toolName: subagent
-        backgroundMode: continuable
+        # 0.3.0 删除了 backgroundMode；continuable 由 provider 能力决定，
+        # 不再由 preset 配置。不要写回旧键：schema 会接受但无人读取。
+        # 也不开 modelSelection / modelDiscovery：AGINT 子代理固定继承宿主模型，
+        # 不给模型加选择参数，省 schema 与误选成本。
+        #
+        # 2026-12-31 子角色分派接线：此前 preset.yml 的 description 一直写着
+        # 「由智进按领域分派子会话」，但本行没配 preset 选择 ⇒ 模型拿不到
+        # agent_preset 参数（实测 39 个投研会话全是手选的 delegationDepth=0）。
+        # 配上 allowedAgentPresets 后模型可传 agent_preset 选智进家族任一
+        # preset 起子代理；不传 = 继承父会话的 preset。只对 in-process spawn
+        # 有效（fork/external 不支持，dsh-tool-subagent README「Selecting a child preset」）。
+        allowedAgentPresets:
+          - agint
+          - agint-blockchain
+          - agint-investor
+          - agint-ops
+          - agint-zgs
 
     - id: tool-subagent-fork
       name: '@deepseek-ai/dsh-tool-subagent'
       config:
         provider: fork
         toolName: subagent_fork
-        backgroundMode: continuable
 
     # Product providers are host-plane singletons. Copy this preset, then
     # remove `disabled` from either ordinary tool row to expose that product
     # only to agents composed from the copy.
+    #
     - id: tool-subagent-codex
       name: '@deepseek-ai/dsh-tool-subagent'
-      disabled: true
       config:
         provider: codex
         toolName: subagent_codex
-        enableRunInBackground: false
         maxDepth: provider-managed
 
     - id: tool-subagent-claude-code
@@ -337,11 +352,9 @@
       config:
         provider: claude-code
         toolName: subagent_claude_code
-        enableRunInBackground: false
         maxDepth: provider-managed
 
-
-# ── remaining model-facing rows ─────────────────────────────────────────────
+# ── remaining model-facing rows ──
 
 - id: tool-ask-user
   name: '@deepseek-ai/dsh-tool-ask-user'
@@ -350,6 +363,12 @@
   name: '@deepseek-ai/dsh-tool-todo'
   config:
     allowParallelInProgress: true
+
+# 0.3.0 新增。宿主 web-app bundle 已挂 `office-kit` 与 `skill-office`，
+# 这里只补模型侧工具行。三个工具都要求同名 office 技能已加载，未加载时
+# 返回 UNKNOWN_TOOL，不会占常驻上下文。
+- id: tool-document
+  name: '@deepseek-ai/dsh-tool-document'
 
 # `fetch: true` is a deliberate deviation from the sibling presets. This role
 # looks up 标准原文 / 厂家资料 / 政策条款, and search snippets cannot answer
@@ -371,12 +390,11 @@
 - id: tool-registry-ptc
   name: './ptc-registry-shim.mjs'
 
-# ── skills ──────────────────────────────────────────────────────────────────
+# ── self-modification / skills ──
 
-# The domain skills travel with this preset rather than living in the user's
-# skill root: this preset is the unit that gets copied and edited, and its five
-# domain skills (KPI 口径 / 文档写作 / 归因 / 数据分析 / 日常工作流) are what make
-# it a 生产运维 assistant rather than a generic one. `baseUrl` is the preset's
+# The composition-authoring skill travels with this preset rather than living
+# in the user's skill root: it documents THIS deployment's two planes, and a
+# preset is the unit that gets copied and edited. `baseUrl` is the preset's
 # own directory, so the root resolves wherever the preset is installed.
 # Both rows register into THIS preset's layer of the host skill registry, so
 # they need no realm; the agent's merged catalog also carries whatever the
@@ -389,212 +407,259 @@
 
 - id: tool-skill
   name: '@deepseek-ai/dsh-tool-skill'
+  # `official-plugins` 与 `personalized-pages` 教模型改官方安装与页面。
+  # AGINT 的自修改边界只到本 preset 与 bundle，不把这两个技能暴露给模型。
+  config:
+    excludedSkills:
+      - official-plugins
+      - personalized-pages
 
-# ── 智进 knowledge layer ────────────────────────────────────────────────────
-#
-# All of the rows below are CONSUMERS: they take a host `agint.*` service (rows
-# added in the profile patch) and register tools into THIS preset's layer of the
-# host `tools` registry. A consumer publishes nothing, so it needs no realm; a
-# consumer left loose resolves the host instance, which is exactly what is
-# wanted. The path walks from the preset directory to the host bundle's plugin
-# store (relative to baseUrl), matching the sibling presets byte for byte.
-#
-# ⚠️ 刻意**不**指 profiles/<名>/plugins/：那个位置是逐 profile 的，而本文件只有
-#    一份（$DSH_HOME/.agent-presets/<id>/ 被所有 profile 共用）。指向某一个
-#    profile ⇒ 换到另一个 profile 启动时这些行全部解析到空，且一行报错都没有，
-#    表现是「模型莫名其妙没了记忆/wiki 工具」。.agint-bundle/plugins 是 dsh
-#    bundle 形态的主挂载源，与 profile 名无关，装一次两个端都成立。
-
+# ── 智进 memory tools ──
+# Consumes the host `agint.memory` service (row added in the profile patch)
+# and registers the memory tools for THIS preset only. It publishes no
+# service, so it needs no realm; a consumer left loose resolves the host
+# instance, which is exactly what is wanted here. The path walks from the
+# preset directory (baseUrl) up to $DSH_HOME, then into the bundle's main
+# mount source `.agint-bundle/plugins/`. It deliberately carries **no profile
+# name**: one deployed preset file serves every profile, so a profile-specific
+# path would point the first-installed app at a directory the other app owns
+# (23 tools silently resolving to nothing, no error logged).
+# Service plugins are mounted from the same place, so tool and service share
+# one physical module — no second module instance, no unshared module state.
 - id: agint-memory-tools
   name: ../../.agint-bundle/plugins/agint-memory/lib/tools.js
 
+# ── 智进 wiki tools ──
+# Consumes the host `agint.wiki` service (row added in the profile patch) and
+# registers the wiki tools for THIS preset only. Same consumer pattern as
+# agint-memory-tools: publishes nothing, resolves the host instance.
 - id: agint-wiki-tools
   name: ../../.agint-bundle/plugins/agint-wiki/lib/tools.js
 
+# ── 智进 cron tools ──
+# Consumes the host `agint.cron` service (row added in the profile patch) and
+# registers the cron tools for THIS preset only. Same consumer pattern as
+# agint-memory-tools / agint-wiki-tools.
 - id: agint-cron-tools
   name: ../../.agint-bundle/plugins/agint-cron/lib/tools.js
 
+# ── 智进 rules tools ──
+# Consumes the host `agint.rules` service (row added in the profile patch)
+# and registers the rule_* tools for THIS preset only. Same consumer pattern
+# as agint-memory-tools / agint-wiki-tools / agint-cron-tools. The host
+# service also installs Cordis event hooks (tools/pre-execute and
+# tools/post-execute waterfalls) so every tool call from this preset is
+# checked automatically; the model-facing tools here are for explicit
+# inspection, linting, and rule authoring.
 - id: agint-rules-tools
   name: ../../.agint-bundle/plugins/agint-rules/lib/tools.js
 
+# ── 智进 metrics tools ──
+# Consumes the host `agint.metrics` service (row added in the profile patch)
+# and registers the metrics_* tools for THIS preset only (P4 进化指标：
+# metrics_collect / metrics_summary / metrics_series). Same consumer pattern.
 - id: agint-metrics-tools
   name: ../../.agint-bundle/plugins/agint-metrics/lib/tools.js
 
+# ── 智进 evolve tools ──
+# Consumes the host `agint.evolve` service (row added in the profile patch)
+# and registers the evolve_* tools for THIS preset only (P4 复盘闭环：
+# evolve_review / evolve_read / evolve_propose / evolve_proposals /
+# evolve_set_status). Same consumer pattern.
 - id: agint-evolve-tools
   name: ../../.agint-bundle/plugins/agint-evolve/lib/tools.js
 
-# 2026-12-08 撤除 agint-search-tools（原 agint_search：memory+wiki 的 naive union），
-# 跨层检索改用 memory_search / wiki_search 两个独立工具。插件已从母仓 DSH-AGINT 删除。
-
-# ═══ 全功能时代：与母 preset `agint` 工具面对齐（v0.4.0，2026-11-01）═══════════
-#
-# 本 preset 此前是「母全集 − 自修改 − 自进化实验面」的裁剪版，按角色收窄工具行的
-# 理由是省 context、用缺席守住边界。实战结论：代价大于收益 —— 子会话一旦需要复盘
-# （evolve）、校准（self-model）、领课程（curriculum）、订阅事件（event-bus）、
-# 查清自己为什么被判死（diagnosis），只能退回母会话重做一遍，上下文还得重新交代，
-# 而母会话那一支的记忆与会话并不是这一支的。
-#
-# 2026-11-01 老板裁定：智进 preset 家族进入**全功能时代** —— 四份子 preset 的工具面
-# 与母 preset `agint` 逐条对齐（25 个 agint-* 行 + 自修改 / 插件 / 交付物 / 定时
-# 四类 dsh 行）。差异只留在 persona、路由规则与领域技能库，**不再是工具集**。
-#
-# 每一行都是 consumer：只往本 preset 的 tools 层注册工具，不发布服务，故不需要
-# realm；松绑的 consumer 解析到 host 实例，正是想要的效果。路径锚
-# ../../.agint-bundle/plugins/（bundle 主挂载源），与启动哪个 profile 无关。
-#
-# 代价：角色边界从「物理缺席」降级为「行为禁令」。运维此前刻意不带自进化实验面
-# （dream / curator / abtest / population / mutator …），现在都带了 —— 但**角色
-# 约定不变**：自进化实验仍是母会话的职责，本角色只在老板明确要求时动，且写操作
-# 一律走 ASK 门禁确认。18 份工具 schema 的 context 开销已由实测接受。
-
-# ── 夜间梦境 / 自我模型 / 事件总线 ────────────────────────────────────────
-
-
-# dream：夜间整理（dream_status / dream_run_now / dream_diary）。常态由 cron 触发，
-# 手动 run_now 会真写记忆与日记 —— 属写操作。
+# ── 智进 dream tools ──
+# Consumes the host `agint.dream` service (row added in the profile patch) and
+# registers the dream_* tools for THIS preset only (夜间梦境：dream_status /
+# dream_run_now / dream_diary)。Same consumer pattern as the other agint-* tools.
 - id: agint-dream-tools
   name: ../../.agint-bundle/plugins/agint-dream/lib/tools.js
 
-
-# self-model：五维只读观察（snapshot / update / calibrate / stats / inspectSummary）。
-# update 会写回自我模型，其余为读。
+# ── 智进 self-model tools ──
+# Consumes host `agint.selfModel.{snapshot,update,calibrate,stats,inspectSummary}`
+# (read-only observer per design §4.1). Adds 5 model-visible tools.
 - id: agint-self-model-tools
   name: ../../.agint-bundle/plugins/agint-self-model/lib/tools.js
 
-
-# event-bus：publish / subscribe 受 ASK 门禁；inspect / deadletters / metrics 只读。
-# ⚠️ 别为记账新开主题 —— 无订阅者的主题是 check-wiring 的硬缺口。
+# ── 智进 event-bus tools ──
+# Consumes host `agint.eventBus.{publish,subscribe,inspect,inspectSummary,
+# deadletters,metricsSnapshot}`. publish/subscribe are ASK-gated by rule.
 - id: agint-event-bus-tools
   name: ../../.agint-bundle/plugins/agint-event-bus/lib/tools.js
 
-# ── 诊断 / 种群 / 变异 / 挂载 / A/B ───────────────────────────────────────
-
-
-# diagnosis：annotate / counterfactual / cluster / report / stats。前四项 ASK 门禁。
-# 用来回答「这条提案为什么被判死 / 这次失败到底是谁的锅」。
+# ── 智进 diagnosis tools ──
+# Consumes host `agint.diagnosis.{annotate,counterfactual,cluster,report,stats,
+# analyzeFailedSmoke}`. annotate/counterfactual/cluster/analyzeFailedSmoke are
+# ASK-gated by rule.
 - id: agint-diagnosis-tools
   name: ../../.agint-bundle/plugins/agint-diagnosis/lib/tools.js
 
-
-# population：stats 只读 + evaluate（ASK）。ingest / promote / cull 仍是 Batch 2，未开放。
+# ── 智进 population tools ──
 - id: agint-population-tools
   name: ../../.agint-bundle/plugins/agint-population/lib/tools.js
 
-
-# mutator：stats / logMetric（只读）。propose / validate / commit 属 Batch 2，未开放 ——
-# 注意 agint.mutator.commit 至今仍是死方法，写路径走 driver 的 commitToRepo。
+# ── 智进 mutator tools ──
 - id: agint-mutator-tools
   name: ../../.agint-bundle/plugins/agint-mutator/lib/tools.js
 
-
-# mount：目前只有 status（只读）。request / rollback 未开放。
+# ── 智进 mount tools ──
 - id: agint-mount-tools
   name: ../../.agint-bundle/plugins/agint-mount/lib/tools.js
 
-
-# abtest：list_tests 只读；report / start 会写状态（report 会标记 test 结束），
-# 调用前先 rule_check 或让老板确认。
+# ── 智进 abtest tools ──
+# Consumes host `agint.abtest.{start,report,listTests}`. Exposes 3 tools:
+#   abtest_list_tests  read-only  listTests()
+#   abtest_report      read+write report({ testId }) — side-effect: marks status
+#   abtest_start       write      start({ variantA, variantB, taskSuite, ... })
+# Same consumer pattern as agint-mount-tools. No rules registered yet;
+# callers should rule_check before invoking report / start.
 - id: agint-abtest-tools
   name: ../../.agint-bundle/plugins/agint-abtest/lib/tools.js
 
-# ── 进化记忆 / 质量评估 ───────────────────────────────────────────────────
-
-
-# evolution-memory：11 个工具（logPhase4 / readLogRangeMerged / addFailure /
-# queryFailures / queryTemplates / decayScanRun / stats …）。5 个写工具 ASK 门禁。
+# ── 智进 evolution-memory tools ──
+# 11 model-visible tools (logPhase4 / logPhase4Buffered / readLogRangeMerged /
+# flushLogBufferNow / addFailure / addSuccess / queryFailures / queryTemplates /
+# getLogRange / decayScanRun / stats). 5 write tools ASK-gated by rule (see agint-rules):
+#   evolution_logPhase4 / evolution_logPhase4Buffered / evolution_addFailure /
+#   evolution_addSuccess / evolution_flushLogBufferNow.
+# decayScanRun = side-effect only (L1-L4 decay), no ask gate. 5 read-only tools裸调.
 - id: agint-evolution-memory-tools
   name: ../../.agint-bundle/plugins/agint-evolution-memory/lib/tools.js
 
-
-# quality-eval：quality_eval_status 只读快照 + quality_eval_run_now（会写记忆条目
-# 并发布 evolution.evaluated）。持久化变体（writeToWiki / writeToMemory）有意不暴露，
-# 那是 weekly scheduler 走政策委员会的路径。
+# ── 智进 quality-eval tools ──
+# Consumes host `agint.qualityEvaluator` (registered by agint-quality-eval in
+# the profile patch, e.g. profiles/<profile>/cordis.patch.yml). Exposes 2 model-visible tools:
+#   quality_eval_status    zero-side-effect snapshot (nextFire / lastRun / weights)
+#   quality_eval_run_now   forces the weekly scheduler tick (side-effect: writes
+#                          memory entries + publishes evolution.evaluated edge)
+# Pattern: consumer (no isolate realm). Persistent variants (writeToWiki/
+# writeToMemory) intentionally NOT exposed to keep the policy-committee boundary.
 - id: agint-quality-eval-tools
   name: ../../.agint-bundle/plugins/agint-quality/agint-quality-eval/lib/tools.js
 
-# ── 技能面：自动创建 / 策展 / 图谱 / 记忆 Provider ────────────────────────
+# ── 智进 quality-report tools ──
+# Consumes host `agint.qualityReporter`. Exposes 2 model-visible tools:
+#   quality_report_health    zero-side-effect service status
+#   quality_report_generate  pure render (results + decision → markdown + json),
+#                            no wiki/memory writes
+# writeToWiki / writeToMemory / generateAndPersist stay host-internal: weekly
+# scheduler drives them; model-visible writes would bypass the policy committee.
 
-
-# skill-autocreate：3 个只读工具（list_patterns / list_candidates / stats）。
-# 写路径（reject / modify）走 host Service，不对模型暴露。
+# ── 智进 skill-autocreate tools ──
+# Consumes host `agint.skillAutocreate.{listPatterns,listCandidates,
+# getCandidate,stats}`. 3 个只读工具裸调：
+#   autocreate_list_patterns    read-only  重复任务模式列表
+#   autocreate_list_candidates  read-only  技能候选提案列表（含详情）
+#   autocreate_stats            read-only  聚合/检测/候选统计快照
+# 写路径（reject/modify）走 host Service，Sprint 14 不对 model 暴露。
 - id: agint-skill-autocreate-tools
   name: ../../.agint-bundle/plugins/agint-skill-autocreate/lib/tools.js
 
-
-# curator：10 个工具。list / status / stats / get_skill / dry_run 只读；
-# pin / unpin / archive / unarchive / run_now 是写操作（ASK 门禁）。
+# ── 智进 curator tools ──
+# Consumes host `agint.curator`. 10 个工具：
+# 只读裸调：curator_list / curator_status / curator_stats / curator_get_skill /
+#           curator_dry_run（与真实 run 同一条计算路径，不落盘不移动目录）
+# 写操作（ask 确认，走 rule_check 门禁 + description 标注）：
+#   curator_pin / curator_unpin / curator_archive / curator_unarchive /
+#   curator_run_now
 - id: agint-curator-tools
   name: ../../.agint-bundle/plugins/agint-curator/lib/tools.js
 
-
-# skill-graph：契约与母 preset 同。默认 count-only 标定期，正式表 0 行 ⇒ health 恒
-# EMPTY，这是如实报警不是故障；先看几周 promotable 再考虑 set_mode live。
-- id: agint-skill-graph-tools
-  name: ../../.agint-bundle/plugins/agint-skill-graph/lib/tools.js
-
-
-# memory-provider：12 个工具。list / status / test / config_get / health 只读；
-# activate / deactivate / config_set / pause / resume 是写操作（ASK 门禁）。
-# 日常记忆读写仍由上面的 agint-memory 工具提供，这里管的是「用哪个 Provider」。
+# ── 智进 memory-provider tools ──
+# Consumes host `agint.memoryProvider`. 12 个工具（阶段 3 后）：
+# 只读裸调：memory_provider_list / status / test / config_get / fallback_stats /
+#           health_check（手动巡检，不改激活态）/ health（历史）
+# 写操作（ask 确认，走 rule_check 门禁）：memory_provider_activate /
+#           deactivate / config_set / pause / resume
+# 现有记忆工具（memory_write/search/read/stats/forget_scan）仍由 agint-memory
+# 的 preset 平面提供，不在此注册。
 - id: agint-memory-provider-tools
   name: ../../.agint-bundle/plugins/agint-memory-provider/lib/tools.js
 
-# ── 课程 / 重启 / 压缩守卫 / 输入网关 ─────────────────────────────────────
-
-
-# curriculum：stats / list 只读；next（领挑战，返回 curriculum- 前缀 sessionId）
-# 与 submit（提交 evidence，按 verifySpec 判定并回写 self-model）是写操作。
-# 挑战本体由 agint-cron 的 curriculum-weekly job 生成，这里没有 generate 工具。
+# ── 智进 curriculum tools ──
+# Consumes host `agint.curriculum`. 4 个工具：
+# 只读裸调：curriculum_stats（各域完成率/难度档）/ curriculum_list（挑战列表）
+# 写操作（description 首行标注「⚠️ 写操作 · 需人工确认」，与 curator 同策略）：
+#   curriculum_next（领挑战，不自动执行，返回 curriculum- 前缀 sessionId）
+#   curriculum_submit（提交 evidence，按 verifySpec 自动判定 + self-model 回写）
 - id: agint-curriculum-tools
   name: ../../.agint-bundle/plugins/agint-curriculum/lib/tools.js
 
+# ── 2026-12-08 撤除 agint-restart-tools ──
+# 原 3 个工具（restart_status / restart_request / restart_cancel）随 agint-restart 一并下线。
+# 重启统一走系统层：systemctl --user restart dsh-web.service（或 ~/.local/bin/dsh-up），
+# 不再给模型一个能自己造第二启动主的工具。
 
-# 2026-12-08 撤除 agint-restart-tools（重启收口到 systemd 单元 dsh-web.service / dsh-up）。
+# ── 智进 skill-graph tools ──
+# Consumes host `agint.skillGraph`. 10 个工具：
+# 只读（裸调）：skillGraph_stats（总览：mode/health/counters）/
+#   skillGraph_coverage（覆盖率 + EMPTY/SPARSE/OK 显式标注）/
+#   skillGraph_get_skill（单技能画像）/ skillGraph_neighbors（邻居边 + evidence）/
+#   skillGraph_clusters（关系簇）/ skillGraph_recommend（技能推荐）/
+#   skillGraph_list_for_prompt（Prompt 注入用的紧凑列表）
+# 写操作（description 首行标注「⚠️ 写操作 · 需人工确认」，与 curator 同策略）：
+#   skillGraph_export（落本地 runtime 目录，DOT/JSONL）/
+#   skillGraph_set_mode（count-only → live；**未跑过标定期会被拒绝**）/
+#   skillGraph_propose_consolidate（只把整合候选提交给 agint.evolve.propose，不执行）
+# 默认档 count-only（标定期）：只扫不落正式图，正式表 0 行 → health 恒 EMPTY。
+# 先看几周 lastCalibration 的「若转 live 会得到多少节点/边」，promotable=true 再切档。
+- id: agint-skill-graph-tools
+  name: ../../.agint-bundle/plugins/agint-skill-graph/lib/tools.js
 
-
-# compress-guard：compress_recall（按 compactionId 取回 checkpoint）+ stats。
-# 零数据诚实：从没压缩过时 stats 恒 NO_SOURCE_REACHED，属如实报警。
+# ── 智进 compress-guard tools ──
+# Consumes host `agint.compressGuard`. 2 个工具：
+#   compress_recall（压缩后恢复通道之一：按 compactionId 取回 checkpoint + 洞察）/
+#   compress_guard_stats（健康态：shadow/live 档、BLOCKED / DEGRADED 计数、
+#     冷却态、NO_SOURCE_REACHED 显式标注）
 - id: agint-compress-guard-tools
   name: ../../.agint-bundle/plugins/agint-compress-guard/lib/tools.js
 
-
-# input-gateway：status / channel_status 只读；force_fetch / set_quota /
-# channel_enable / channel_disable 是写操作（ASK 门禁）。
+# ── 智进 input-gateway tools ──
+# Consumes host `agint.inputGateway`。6 个工具：
+#   只读：input_gateway_status / input_gateway_channel_status
+#   写操作（ask 门禁）：input_gateway_force_fetch / input_gateway_set_quota /
+#     input_gateway_channel_enable / input_gateway_channel_disable
+# 信号发布到 eventBus topic: input.signal.<channelType>.<signalType>
 - id: agint-input-gateway-tools
   name: ../../.agint-bundle/plugins/agint-input-gateway/lib/tools.js
 
-# ── 自修改 / 插件 / 交付物 / 定时（dsh 行，与母 preset 同构）──────────────
+# ── 2026-12-08 撤除 agint-search-tools ──
+# 原 `agint_search` 只是 memory.search + wiki.search 的 naive union（无自有排序）。
+# 两个来源各有独立工具 memory_search / wiki_search，跨域合并入口收益不抵维护成本。
 
-
-# plugin_manager：改的是 **profile 的包与 bundle 清单**（装/卸包、启停行），
-# 与下面的 tool-cordis（改运行时 composition）分工不同。
-# `disabled` 逻辑与母 preset 同：只有跑在 profile 形态（web / desktop）下才有
-# profileContext；headless / sdk 形态自动禁用，避免模型对空操作反复重试。
+# ── 插件热插拔 ──
+# 与内置 cordis / twin preset 同构的一行：把 `plugin_manager` 工具交给本 preset。
+# host 层同名行（dsh-web-app 的 patch）是 `disabled: true` —— 即 host 不主动暴露，
+# 由各 preset 显式 opt-in；standard / ptc 两个 preset 选了不 opt-in。
+#
+# `disabled: !!js "!ctx.get('profileContext')"` 的含义：只有跑在 profile 形态
+# （dsh web / desktop）下才有 profile 上下文、才能真的改 profile；headless /
+# sdk 形态下自动退化为禁用，避免模型对着一个空操作反复重试。
+#
+# ⚠️ 与 tool-cordis 的区别（别混）：tool-cordis 改的是**运行中的 composition**
+# （插插件行、改 enabled），plugin_manager 改的是**profile 的包与 bundle 清单**
+# （装/卸包、启用停用行、装 bundle），两者互补，本 preset 只要后者。
+#
+# ⚠️ 副作用：plugin_manager 装/卸 bundle 会在 profile 目录
+# 跑 pnpm，而 pnpm 会剪掉 package.json 里没声明的包。@agint/host 必须作为
+# `dependencies` 条目存在，否则 AGINT 会把自己从 host 上剪掉（详见
+# install/install.sh 文件头「为什么 bundle 实体不在 node_modules 里」）。
 - id: tool-plugin-manager
   name: '@deepseek-ai/dsh-plugin-manager/tools'
   disabled: !!js "!ctx.get('profileContext')"
 
-
-# tool-cordis：运行时组合**自省**（cordis_inspect_list / cordis_inspect_query）。
-# 上游有意只给只读面：真正注册 inspect provider 的是 host 层的
-# `cordis-inspect-providers` 行（全进程一处），多个 preset 各挂一行是安全的。
-# ⚠️ 它**不能**创建或修改插件定义 —— 那是上游刻意不给模型的能力。
 - id: tool-cordis
   name: '@deepseek-ai/dsh-tool-cordis'
 
-
-# present：把文件作为可点击交付物卡片挂到回复上（与 built-in cordis / standard
-# preset 同构的一行）。
+# `present`：把文件作为可点击交付物卡片挂到回复上。与 built-in cordis /
+# standard / ptc preset 同构的一行。
 - id: present
   name: '@deepseek-ai/dsh-tool-present'
 
-
-# schedule：定时提醒（一次性 / 周期）。跨会话的长期任务仍用 agint-cron。
 - id: tool-schedule
   name: '@deepseek-ai/dsh-tool-schedule'
 
-
-# plugin_market：市场检索与安装计划校验，与 plugin_manager 是两回事。
 - id: tool-plugin-market
   name: '@deepseek-ai/dsh-plugin-market/tools'
   disabled: !!js "!ctx.get('profileContext')"
