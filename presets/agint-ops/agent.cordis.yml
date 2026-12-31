@@ -129,6 +129,9 @@
         population_evaluate / abtest_start / curator_* 写档 / skillGraph_set_mode
         一律先向老板确认再动。
 
+- id: progress-updates
+  name: '@deepseek-ai/dsh-progress-updates'
+
 - id: agent-instructions
   name: '@deepseek-ai/dsh-agent-instructions'
   config:
@@ -196,6 +199,17 @@
 # chooses is whether its agent can collect and stop background work at all.
 - id: tool-jobs
   name: '@deepseek-ai/dsh-tool-jobs'
+
+# ── computer use ──
+
+# dsh 0.4.1-alpha.1 起 CUA 工具由「所有 Agent 自动注册」改为 preset 逐份 opt-in
+# （dsh-tool-cua README）。不挂这一行 = 智进会话静默失去 cua 工具，连
+# agint-cua-guard 监听的两个 cua/* 事件都没有来源。PTC 模式与 shipped ptc 基线
+# 同款：exposedTool = cua（run_code 内是 tools.cua）。
+- id: tool-cua
+  name: '@deepseek-ai/dsh-tool-cua'
+  config:
+    exposedTool: cua
 
 # ── goals ───────────────────────────────────────────────────────────────────
 
@@ -271,17 +285,13 @@
         headChars: 4096
         tailChars: 1024
 
-# ── delegation and workflows ────────────────────────────────────────────────
-
+# ── delegation ──────────────────────────────────────────────────────────────
 # The `subagents` registry and its spawn/fork backends live in the HOST
 # composition: the registry is a process singleton whose cross-session queries
 # the api-proxy serves to the browser, and a provider name may only be
 # registered once. This preset contributes the delegation TOOLS, which resolve
 # that host registry.
 #
-# `workflows` is different — nothing outside an agent reads it — so every row
-# that reaches it shares one entry-local realm here, and a consumer left
-# outside would resolve a host registry this preset does not populate.
 #
 # `tool-subagent-report` is host-plane for the same reason as the registry,
 # not because a preset may not want it: it registers a CONTINUABLE SETUP on
@@ -291,8 +301,6 @@
 - id: delegation
   name: cordis:group
   group: true
-  isolate:
-    workflowEngine: true
   config:
     - id: tool-subagent-control
       name: '@deepseek-ai/dsh-tool-subagent-control'
@@ -332,19 +340,6 @@
         enableRunInBackground: false
         maxDepth: provider-managed
 
-    - id: workflow-ptc
-      name: '@deepseek-ai/dsh-workflow-ptc'
-      config:
-        provider: spawn
-
-    - id: tool-workflow
-      name: '@deepseek-ai/dsh-tool-workflow'
-
-    - id: tool-ralph
-      name: '@deepseek-ai/dsh-tool-ralph'
-      config:
-        subagentProvider: spawn
-        maxRounds: 64
 
 # ── remaining model-facing rows ─────────────────────────────────────────────
 
@@ -365,6 +360,16 @@
   config:
     fetch: true
     searchTimeoutMs: 60000
+
+# PTC：0.4.1 默认智能体模式同款，工具经 run_code 程序化调用。
+# ⛔ 不能直接写裸包名 '@deepseek-ai/dsh-tool-registry-ptc'（2026-12-31 实测硬伤）：
+#   preset 裸包名按 .agent-presets/node_modules 解析到 AGINT 内核副本，宿主的
+#   base 层 ptc-runtime-node 却来自 app.asar 内核副本 —— 两份 dsh-ptc-runtime 是
+#   两个类，运行时 instanceof PtcInspectableValue 失败 ⇒ 每次工具调用抛
+#   「binding resolution must be lossless JSON」。shim 转发宿主 app.asar 里的
+#   同版注册表，把两端统一到同一棵树。详见同目录 ptc-registry-shim.mjs 文件头。
+- id: tool-registry-ptc
+  name: './ptc-registry-shim.mjs'
 
 # ── skills ──────────────────────────────────────────────────────────────────
 
