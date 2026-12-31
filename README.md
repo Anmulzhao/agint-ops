@@ -3,6 +3,12 @@
 智进·生产运维（`agint-ops`）—— AGINT 的**新能源电站生产运维办公助理**子 preset，
 独立成仓。远端 `Anmulzhao/agint-ops`（私有）。
 
+> **v0.2.0（2026-12-31）**：`agent.cordis.yml` 改由母体 `agint` 生成 —— 本仓只留
+> `agent.delta.yml`（persona、tool-web 两处差异），公共块随母仓
+> `bin/build-presets.mjs` 生成。顺带对齐带入：`tool-document`、
+> `tool-subagent.allowedAgentPresets`（可派家族子代理）、`delegation` 补
+> `interrupt: false` 并删旧键 `backgroundMode`、`tool-skill` 补 `excludedSkills`。
+
 > **v0.1.0（2026-12-06）**：从 `Anmulzhao/agint-presets` v0.6.0 拆出，本仓接管这一行
 > preset 声明。处理方式与 `agint-investor`（迁出到 `agint-invest`）、`agint-zgs`
 > （迁出到 `agint-zgs`）相同。
